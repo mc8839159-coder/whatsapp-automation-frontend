@@ -1,27 +1,40 @@
 import { useEffect, useState } from 'react';
 
 export default function WhatsAppProfiles() {
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const entrepriseId = user.id || null;
   const [status, setStatus]   = useState('loading');
   const [qrCode, setQrCode]   = useState(null);
-  const [profiles, setProfiles] = useState([]);
+  const [info, setInfo]       = useState(null);
+
+  const BAILEYS_URL = 'http://127.0.0.1:3002';
 
   const checkStatus = async () => {
     try {
-      const res = await fetch('http://localhost:3001/qr');
+      const res  = await fetch(`${BAILEYS_URL}/session/qr/${entrepriseId}`);
       const data = await res.json();
-      setStatus(data.status);
-      if (data.status === 'qr') setQrCode(data.qr);
-      if (data.status === 'connected') {
-        setProfiles([{
-          id: 1,
-          name: 'WhatsApp Business',
-          phone: 'Connecté',
-          status: 'connected',
-        }]);
-      }
-    } catch (e) {
-      setStatus('error');
-    }
+      setStatus(data.status || 'not_started');
+      if (data.qr) setQrCode(data.qr);
+      if (data.info) setInfo(data.info);
+    } catch (e) { console.error(e); setStatus('error'); }
+  };
+
+  const startSession = async () => {
+    setStatus('connecting');
+    try {
+      await fetch(`${BAILEYS_URL}/session/logout/${entrepriseId}`, { method: 'POST' });
+      await new Promise(r => setTimeout(r, 1000));
+      await fetch(`${BAILEYS_URL}/session/start/${entrepriseId}`, { method: 'POST' });
+      setTimeout(checkStatus, 3000);
+    } catch (e) { console.error(e); setStatus('error'); }
+  };
+
+  const logout = async () => {
+    if (!confirm('Déconnecter WhatsApp?')) return;
+    await fetch(`${BAILEYS_URL}/session/logout/${entrepriseId}`, { method: 'POST' });
+    setStatus('not_started');
+    setInfo(null);
+    setQrCode(null);
   };
 
   useEffect(() => {
@@ -31,133 +44,259 @@ export default function WhatsAppProfiles() {
   }, []);
 
   return (
-    <div className="flex flex-col h-full bg-gray-950">
+    <div className="flex flex-col h-full" style={{ background: 'var(--bg-base)', fontFamily: 'var(--font-sans)' }}>
 
       {/* Header */}
-      <div className="border-b border-gray-800 bg-gray-900 px-6 py-4 flex items-center justify-between">
+      <div className="border-b px-8 py-6 flex items-center justify-between"
+           style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-elevated)' }}>
         <div>
-          <h1 className="text-xl font-bold text-white">Profils WhatsApp</h1>
-          <p className="text-gray-500 text-sm">Gérez plusieurs connexions WhatsApp</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] mb-2" style={{ color: 'var(--gold-400)' }}>
+            WhatsApp Integration
+          </p>
+          <h1 className="text-3xl font-bold" style={{ color: 'var(--fg-1)', letterSpacing: '-0.01em' }}>
+            Profils WhatsApp
+          </h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--fg-3)' }}>
+            Connectez votre WhatsApp via QR Code pour automatiser vos messages
+          </p>
         </div>
-        <div className="flex gap-3">
-          <button
-            onClick={checkStatus}
-            className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-lg text-sm transition border border-gray-700"
-          >
-            🔄 Actualiser
-          </button>
-          <button className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm transition">
-            + Ajouter un profil
-          </button>
-        </div>
+        <button
+          onClick={checkStatus}
+          className="flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-semibold transition"
+          style={{ background: 'var(--grad-gold)', color: '#1a1208', boxShadow: 'var(--glow-gold-soft)' }}
+        >
+          🔄 Actualiser
+        </button>
       </div>
 
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-5xl mx-auto">
+      <div className="flex-1 overflow-y-auto p-8">
+        <div className="max-w-3xl mx-auto">
 
-          {status === 'connected' ? (
-            /* Connected */
-            <div className="grid grid-cols-2 gap-4">
-              {profiles.map(p => (
-                <div key={p.id} className="bg-gray-900 border border-emerald-500/30 rounded-xl p-5">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-12 h-12 bg-emerald-500/20 rounded-xl flex items-center justify-center text-2xl">
-                      📱
-                    </div>
-                    <div>
-                      <p className="text-white font-semibold">{p.name}</p>
-                      <p className="text-gray-500 text-sm">{p.phone}</p>
-                    </div>
-                    <div className="ml-auto flex items-center gap-1.5">
-                      <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
-                      <span className="text-emerald-400 text-xs font-medium">Connecté</span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 mb-4">
-                    <div className="bg-gray-800 rounded-lg p-2 text-center">
-                      <p className="text-white font-bold text-lg">0</p>
-                      <p className="text-gray-500 text-xs">Messages</p>
-                    </div>
-                    <div className="bg-gray-800 rounded-lg p-2 text-center">
-                      <p className="text-white font-bold text-lg">0</p>
-                      <p className="text-gray-500 text-xs">Envoyés</p>
-                    </div>
-                    <div className="bg-gray-800 rounded-lg p-2 text-center">
-                      <p className="text-white font-bold text-lg">0</p>
-                      <p className="text-gray-500 text-xs">Reçus</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button className="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 rounded-lg text-xs transition">
-                      ⚙️ Paramètres
-                    </button>
-                    <button className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 py-2 rounded-lg text-xs transition">
-                      🔌 Déconnecter
-                    </button>
+          {/* CONNECTED */}
+          {status === 'connected' && info ? (
+            <div className="rounded-2xl overflow-hidden border"
+                 style={{
+                   background: 'var(--bg-card)',
+                   borderColor: 'rgba(34,197,94,.35)',
+                   boxShadow: '0 0 0 1px rgba(34,197,94,.18), 0 0 32px rgba(34,197,94,.12), var(--shadow-md)',
+                 }}>
+              <div className="px-6 py-3 flex items-center justify-between"
+                   style={{ background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)' }}>
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
+                  <span className="text-white text-sm font-bold">WhatsApp Connecté</span>
+                </div>
+                <span className="text-white/80 text-xs font-medium">✅ Session Active</span>
+              </div>
+
+              <div className="p-6 flex items-center gap-5">
+                <div className="w-20 h-20 rounded-full flex items-center justify-center text-3xl flex-shrink-0"
+                     style={{
+                       background: 'rgba(34,197,94,.15)',
+                       border: '2px solid rgba(34,197,94,.35)',
+                       boxShadow: '0 0 24px rgba(34,197,94,.30)',
+                     }}>
+                  📱
+                </div>
+                <div className="flex-1">
+                  <h2 className="text-xl font-bold mb-1" style={{ color: 'var(--fg-1)' }}>
+                    {info.name || 'WhatsApp'}
+                  </h2>
+                  <p className="text-sm font-mono mb-3" style={{ color: 'var(--gold-300)' }}>
+                    +{info.phone}
+                  </p>
+                  <div className="flex gap-2 flex-wrap">
+                    <Chip color="#22c55e" bg="rgba(34,197,94,.12)">✅ Session active</Chip>
+                    <Chip color="var(--gold-300)" bg="rgba(245,180,65,.10)">🤖 AI: Ollama + Groq</Chip>
+                    <Chip color="#3b82f6" bg="rgba(59,130,246,.12)">⚡ Baileys</Chip>
                   </div>
                 </div>
-              ))}
+                <button
+                  onClick={logout}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition border"
+                  style={{
+                    background: 'rgba(239,68,68,.10)',
+                    color: '#ef4444',
+                    borderColor: 'rgba(239,68,68,.30)',
+                  }}
+                >
+                  🔌 Déconnecter
+                </button>
+              </div>
+
+              <div className="border-t px-6 py-4"
+                   style={{ borderColor: 'var(--border-strong)', background: 'rgba(34,197,94,.05)' }}>
+                <p className="text-sm" style={{ color: 'var(--fg-2)' }}>
+                  ✨ <strong style={{ color: 'var(--fg-1)' }}>Tous les messages</strong> reçus seront traités par l'IA et affichés dans <strong style={{ color: 'var(--gold-300)' }}>WhatsApp Web</strong>.
+                </p>
+              </div>
             </div>
 
-          ) : status === 'qr' ? (
-            /* QR Code */
-            <div className="bg-gray-900 border border-gray-800 rounded-xl p-10 flex flex-col items-center">
-              <h2 className="text-white font-bold text-lg mb-2">Scanner le QR Code</h2>
-              <p className="text-gray-500 text-sm mb-6 text-center">
-                Ouvrez WhatsApp → Appareils liés → Lier un appareil → Scanner
+          /* QR CODE */
+          ) : status === 'qr' && qrCode ? (
+            <div className="rounded-2xl overflow-hidden border"
+                 style={{ background: 'var(--bg-card)', borderColor: 'rgba(245,180,65,.30)', boxShadow: 'var(--glow-gold-soft)' }}>
+              <div className="px-6 py-3" style={{ background: 'var(--grad-gold)' }}>
+                <span className="font-bold text-sm" style={{ color: '#1a1208' }}>
+                  📱 Scanner pour connecter votre WhatsApp
+                </span>
+              </div>
+
+              <div className="p-8 flex flex-col items-center">
+                <div className="p-4 rounded-2xl mb-6 bg-white"
+                     style={{
+                       border: '2px solid var(--gold-400)',
+                       boxShadow: 'var(--glow-gold-soft)',
+                     }}>
+                  <img src={qrCode} alt="QR Code" className="w-64 h-64" />
+                </div>
+
+                <div className="w-full max-w-md space-y-3">
+                  <h3 className="font-bold text-center mb-4" style={{ color: 'var(--fg-1)' }}>Étapes:</h3>
+                  {[
+                    'Ouvrez WhatsApp sur votre téléphone',
+                    'Paramètres → Appareils liés',
+                    'Lier un appareil',
+                    'Scannez ce QR code',
+                  ].map((step, i) => (
+                    <div key={i} className="flex items-start gap-3 text-sm">
+                      <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                           style={{
+                             background: 'var(--grad-gold)',
+                             color: '#1a1208',
+                           }}>
+                        {i + 1}
+                      </div>
+                      <p style={{ color: 'var(--fg-2)' }}>{step}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-6 flex items-center gap-2 text-sm" style={{ color: 'var(--gold-300)' }}>
+                  <div className="w-2 h-2 rounded-full animate-pulse" style={{ background: 'var(--gold-400)' }}></div>
+                  <span className="font-medium">En attente du scan...</span>
+                </div>
+              </div>
+            </div>
+
+          /* CONNECTING */
+          ) : status === 'connecting' ? (
+            <div className="rounded-2xl p-16 flex flex-col items-center border"
+                 style={{ background: 'var(--bg-card)', borderColor: 'var(--border-strong)' }}>
+              <div className="w-20 h-20 rounded-full flex items-center justify-center mb-4 animate-pulse"
+                   style={{
+                     background: 'var(--grad-gold)',
+                     boxShadow: 'var(--glow-gold)',
+                   }}>
+                <span className="text-4xl">⏳</span>
+              </div>
+              <p className="text-sm font-medium" style={{ color: 'var(--fg-2)' }}>
+                Génération du QR Code...
               </p>
-              {qrCode && (
-                <div className="bg-white p-4 rounded-xl mb-6">
-                  <img src={qrCode} alt="QR Code" className="w-56 h-56" />
+            </div>
+
+          /* DISCONNECTED */
+          ) : status === 'disconnected' ? (
+            <div className="rounded-2xl overflow-hidden border"
+                 style={{ background: 'var(--bg-card)', borderColor: 'rgba(245,158,11,.35)' }}>
+              <div className="px-6 py-3"
+                   style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' }}>
+                <span className="font-bold text-white text-sm">⚠️ Session déconnectée</span>
+              </div>
+              <div className="p-12 flex flex-col items-center">
+                <div className="w-24 h-24 rounded-full flex items-center justify-center mb-6"
+                     style={{
+                       background: 'rgba(245,158,11,.15)',
+                       border: '2px solid rgba(245,158,11,.35)',
+                     }}>
+                  <span className="text-5xl">🔌</span>
                 </div>
-              )}
-              <div className="flex items-center gap-2 text-yellow-400 text-sm">
-                <div className="w-2 h-2 bg-yellow-400 rounded-full animate-pulse"></div>
-                En attente du scan...
+                <h2 className="text-2xl font-bold mb-2" style={{ color: 'var(--fg-1)' }}>
+                  WhatsApp déconnecté
+                </h2>
+                <p className="text-sm mb-8 text-center max-w-md" style={{ color: 'var(--fg-3)' }}>
+                  Cliquez sur "Reconnecter" pour générer un nouveau QR Code.
+                </p>
+                <button
+                  onClick={startSession}
+                  className="px-8 py-3 rounded-xl font-bold text-sm transition"
+                  style={{ background: 'var(--grad-gold)', color: '#1a1208', boxShadow: 'var(--glow-gold)' }}
+                >
+                  📱 Reconnecter
+                </button>
               </div>
             </div>
 
-          ) : status === 'loading' ? (
-            /* Loading */
-            <div className="bg-gray-900 border border-gray-800 rounded-xl p-16 flex flex-col items-center">
-              <div className="w-16 h-16 bg-emerald-500/10 rounded-full flex items-center justify-center mb-4 animate-pulse">
-                <span className="text-3xl">📱</span>
-              </div>
-              <p className="text-gray-400 text-sm">Connexion au service WhatsApp...</p>
-            </div>
-
-          ) : status === 'error' ? (
-            /* Error */
-            <div className="bg-gray-900 border border-red-500/20 rounded-xl p-16 flex flex-col items-center">
-              <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-4">
-                <span className="text-3xl">❌</span>
-              </div>
-              <h2 className="text-white font-semibold mb-2">Service non disponible</h2>
-              <p className="text-gray-500 text-sm mb-4">Démarrez le service WhatsApp</p>
-              <code className="bg-gray-800 text-emerald-400 px-4 py-2 rounded-lg text-sm">
-                node index.js
-              </code>
-            </div>
-
+          /* NOT STARTED */
           ) : (
-            /* Empty */
-            <div className="bg-gray-900 border border-gray-800 rounded-xl p-16 flex flex-col items-center">
-              <div className="w-20 h-20 bg-emerald-500/10 rounded-full flex items-center justify-center mb-4">
-                <span className="text-4xl">📵</span>
+            <div className="rounded-2xl overflow-hidden border"
+                 style={{
+                   background: 'var(--bg-card)',
+                   borderColor: 'rgba(245,180,65,.30)',
+                   boxShadow: '0 0 0 1px rgba(245,180,65,.18), 0 0 48px rgba(245,180,65,.12), var(--shadow-md)',
+                 }}>
+              <div className="px-6 py-3" style={{ background: 'var(--grad-gold)' }}>
+                <span className="font-bold text-sm" style={{ color: '#1a1208' }}>
+                  📱 Connectez votre WhatsApp
+                </span>
               </div>
-              <h2 className="text-white font-semibold text-lg mb-2">Aucune session WhatsApp</h2>
-              <p className="text-gray-500 text-sm mb-6">Commencez par ajouter votre premier profil WhatsApp</p>
-              <button
-                onClick={checkStatus}
-                className="bg-emerald-500 hover:bg-emerald-600 text-white px-6 py-2.5 rounded-lg text-sm transition"
-              >
-                + Ajouter votre premier profil
-              </button>
+
+              <div className="p-12 flex flex-col items-center relative overflow-hidden">
+                <div className="absolute inset-0 pointer-events-none"
+                     style={{ background: 'radial-gradient(400px 200px at 50% 0%, rgba(245,180,65,.12), transparent 70%)' }}></div>
+
+                <div className="w-24 h-24 rounded-full flex items-center justify-center mb-6 relative"
+                     style={{ background: 'var(--grad-gold)', boxShadow: 'var(--glow-gold)' }}>
+                  <span className="text-5xl">💬</span>
+                </div>
+                <h2 className="text-2xl font-bold mb-2 relative" style={{ color: 'var(--fg-1)' }}>
+                  Aucun WhatsApp connecté
+                </h2>
+                <p className="text-sm mb-8 text-center max-w-md relative" style={{ color: 'var(--fg-3)' }}>
+                  Connectez votre WhatsApp pour permettre à l'IA de répondre automatiquement à vos clients 24h/24.
+                </p>
+                <button
+                  onClick={startSession}
+                  className="px-8 py-3 rounded-xl font-bold text-sm transition relative"
+                  style={{ background: 'var(--grad-gold)', color: '#1a1208', boxShadow: 'var(--glow-gold)' }}
+                >
+                  📱 Générer QR Code
+                </button>
+              </div>
             </div>
           )}
+
+          {/* Info card */}
+          <div className="mt-6 rounded-xl p-4 flex gap-3 border"
+               style={{
+                 background: 'rgba(245,180,65,.05)',
+                 borderColor: 'rgba(245,180,65,.20)',
+               }}>
+            <div className="w-10 h-10 rounded-lg flex items-center justify-center text-xl flex-shrink-0"
+                 style={{ background: 'rgba(245,180,65,.15)' }}>
+              💡
+            </div>
+            <div>
+              <p className="text-sm font-bold mb-1" style={{ color: 'var(--gold-300)' }}>
+                Comment ça marche?
+              </p>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--fg-2)' }}>
+                Une fois connecté, tous les messages reçus seront traités automatiquement par l'IA <strong style={{ color: 'var(--fg-1)' }}>(Ollama + Groq)</strong>. L'agent répondra en français, arabe, anglais ou darija selon la langue du client.
+              </p>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
+  );
+}
+
+function Chip({ children, color, bg }) {
+  return (
+    <span className="text-xs px-3 py-1 rounded-full font-semibold inline-flex items-center"
+          style={{ background: bg, color, border: `1px solid ${color}30` }}>
+      {children}
+    </span>
   );
 }
